@@ -1,26 +1,35 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, PieChart, Filter, Search, PlusCircle } from 'lucide-react';
+import { Users, PieChart, Filter, Search, PlusCircle, Calendar, Wallet } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 import { Button } from '../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { EntrepreneurCard } from '../../components/entrepreneur/EntrepreneurCard';
 import { useAuth } from '../../context/AuthContext';
-import { Entrepreneur } from '../../types';
-import { entrepreneurs } from '../../data/users';
+import { entrepreneurs, findUserById } from '../../data/users';
 import { getRequestsFromInvestor } from '../../data/collaborationRequests';
+import { getConfirmedMeetingsForUser } from '../../data/meetings';
+import { formatCurrency, usePayments } from '../../context/PaymentsContext';
 
 export const InvestorDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { balanceForUser } = usePayments();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
+  const [upcomingMeetings, setUpcomingMeetings] = useState(() => (user ? getConfirmedMeetingsForUser(user.id) : []));
   
   if (!user) return null;
+
+  useEffect(() => {
+    if (user) {
+      setUpcomingMeetings(getConfirmedMeetingsForUser(user.id));
+    }
+  }, [user]);
   
   // Get collaboration requests sent by this investor
   const sentRequests = getRequestsFromInvestor(user.id);
-  const requestedEntrepreneurIds = sentRequests.map(req => req.entrepreneurId);
   
   // Filter entrepreneurs based on search and industry filters
   const filteredEntrepreneurs = entrepreneurs.filter(entrepreneur => {
@@ -86,14 +95,14 @@ export const InvestorDashboard: React.FC = () => {
             
             <div className="flex flex-wrap gap-2">
               {industries.map(industry => (
-                <Badge
-                  key={industry}
-                  variant={selectedIndustries.includes(industry) ? 'primary' : 'gray'}
-                  className="cursor-pointer"
-                  onClick={() => toggleIndustry(industry)}
-                >
-                  {industry}
-                </Badge>
+                <button type="button" onClick={() => toggleIndustry(industry)} className="cursor-pointer">
+                  <Badge
+                    key={industry}
+                    variant={selectedIndustries.includes(industry) ?  'primary' : 'gray'}
+                  >
+                    {industry}
+                  </Badge>
+                  </button>
               ))}
             </div>
           </div>
@@ -101,7 +110,7 @@ export const InvestorDashboard: React.FC = () => {
       </div>
       
       {/* Stats summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="bg-primary-50 border border-primary-100">
           <CardBody>
             <div className="flex items-center">
@@ -111,6 +120,20 @@ export const InvestorDashboard: React.FC = () => {
               <div>
                 <p className="text-sm font-medium text-primary-700">Total Startups</p>
                 <h3 className="text-xl font-semibold text-primary-900">{entrepreneurs.length}</h3>
+              </div>
+            </div>
+          </CardBody>
+        </Card>
+
+        <Card className="!bg-slate-950 !text-white !border !border-slate-800 shadow-lg">
+          <CardBody>
+            <div className="flex items-center">
+              <div className="p-3 bg-white/10 rounded-full mr-4">
+                <Wallet size={20} className="text-white" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-300">Wallet Balance</p>
+                <h3 data-tour="dashboard-wallet-balance" className="text-xl font-semibold text-white">{formatCurrency(balanceForUser(user.id))}</h3>
               </div>
             </div>
           </CardBody>
@@ -145,10 +168,51 @@ export const InvestorDashboard: React.FC = () => {
             </div>
           </CardBody>
         </Card>
+
+        <Card className="bg-secondary-50 border border-secondary-100">
+          <CardBody>
+            <div className="flex items-center">
+              <div className="p-3 bg-secondary-100 rounded-full mr-4">
+                <Calendar size={20} className="text-secondary-700" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-secondary-700">Upcoming Meetings</p>
+                <h3 className="text-xl font-semibold text-secondary-900">{upcomingMeetings.length}</h3>
+              </div>
+            </div>
+          </CardBody>
+        </Card>
       </div>
       
       {/* Entrepreneurs grid */}
       <div>
+        <div className="mb-6">
+          <Card>
+            <CardHeader className="flex justify-between items-center">
+              <h2 className="text-lg font-medium text-gray-900">Upcoming Meetings</h2>
+              <Link to="/calendar" className="text-sm font-medium text-primary-600 hover:text-primary-500">
+                View calendar
+              </Link>
+            </CardHeader>
+            <CardBody className="space-y-3">
+              {upcomingMeetings.length > 0 ? (
+                upcomingMeetings.slice(0, 3).map(meeting => (
+                  <div key={meeting.id} className="border border-gray-200 rounded-md p-3">
+                    <p className="text-sm font-medium text-gray-900">
+                      {findUserById(meeting.participants.find(participantId => participantId !== user.id) || '')?.name || 'Meeting'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {format(parseISO(meeting.startTime), 'MMM d, p')} - {format(parseISO(meeting.endTime), 'p')}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">No confirmed meetings yet.</p>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <h2 className="text-lg font-medium text-gray-900">Featured Startups</h2>

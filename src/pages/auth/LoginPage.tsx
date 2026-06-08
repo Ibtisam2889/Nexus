@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, CircleDollarSign, Building2, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -6,29 +6,136 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { UserRole } from '../../types';
 
+type LoginStep = 'credentials' | 'otp';
+
+const MOCK_OTP = '123456';
+const OTP_RESEND_COOLDOWN_SECONDS = 30;
+const OTP_MAX_FAILED_ATTEMPTS = 3;
+const OTP_LOCKOUT_SECONDS = 60;
+
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('entrepreneur');
+  const [otp, setOtp] = useState('');
+  const [loginStep, setLoginStep] = useState<LoginStep>('credentials');
+  const [otpResendSeconds, setOtpResendSeconds] = useState(0);
+  const [otpFailedAttempts, setOtpFailedAttempts] = useState(0);
+  const [otpLockoutSeconds, setOtpLockoutSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (otpResendSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setOtpResendSeconds(previous => (previous > 0 ? previous - 1 : 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [otpResendSeconds]);
+
+  useEffect(() => {
+    if (otpLockoutSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setOtpLockoutSeconds(previous => (previous > 0 ? previous - 1 : 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [otpLockoutSeconds]);
   
+  const moveToOtpStep = async (): Promise<void> => {
+    if (!email.trim() || !password.trim()) {
+      setError('Email and password are required');
+      return;
+    }
+
+    setIsLoading(true);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    setLoginStep('otp');
+    setOtp('');
+    setOtpResendSeconds(OTP_RESEND_COOLDOWN_SECONDS);
+    setOtpFailedAttempts(0);
+    setOtpLockoutSeconds(0);
+    setError(null);
+    setIsLoading(false);
+  };
+
+  const verifyOtpAndLogin = async (): Promise<void> => {
+    if (otpLockoutSeconds > 0) {
+      setError(`Too many failed attempts. Try again in ${otpLockoutSeconds}s.`);
+      return;
+    }
+
+    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+      setError('Enter a valid 6-digit OTP code');
+      return;
+    }
+
+    if (otp !== MOCK_OTP) {
+      const nextAttemptCount = otpFailedAttempts + 1;
+
+      if (nextAttemptCount >= OTP_MAX_FAILED_ATTEMPTS) {
+        setOtpFailedAttempts(0);
+        setOtpLockoutSeconds(OTP_LOCKOUT_SECONDS);
+        setError(`Too many failed attempts. OTP verification locked for ${OTP_LOCKOUT_SECONDS}s.`);
+        return;
+      }
+
+      setOtpFailedAttempts(nextAttemptCount);
+      setError(`Invalid OTP. Use 123456 for this demo. ${OTP_MAX_FAILED_ATTEMPTS - nextAttemptCount} attempt(s) left.`);
+      return;
+    }
+
+    setOtpFailedAttempts(0);
+    setOtpLockoutSeconds(0);
+    await login(email, password, role);
+    navigate(role === 'entrepreneur' ? '/dashboard/entrepreneur' : '/dashboard/investor');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
     
     try {
-      await login(email, password, role);
-      // Redirect based on user role
-      navigate(role === 'entrepreneur' ? '/dashboard/entrepreneur' : '/dashboard/investor');
+      if (loginStep === 'credentials') {
+        await moveToOtpStep();
+      } else {
+        await verifyOtpAndLogin();
+      }
     } catch (err) {
       setError((err as Error).message);
+    } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleBackToCredentials = (): void => {
+    setLoginStep('credentials');
+    setOtp('');
+    setOtpResendSeconds(0);
+    setOtpFailedAttempts(0);
+    setOtpLockoutSeconds(0);
+    setError(null);
+  };
+
+  const handleResendOtp = (): void => {
+    if (otpResendSeconds > 0 || otpLockoutSeconds > 0) {
+      return;
+    }
+
+    setOtp('');
+    setOtpResendSeconds(OTP_RESEND_COOLDOWN_SECONDS);
+    setError(null);
   };
   
   // For demo purposes, pre-filled credentials
@@ -41,6 +148,12 @@ export const LoginPage: React.FC = () => {
       setPassword('password123');
     }
     setRole(userRole);
+    setLoginStep('credentials');
+    setOtp('');
+    setOtpResendSeconds(0);
+    setOtpFailedAttempts(0);
+    setOtpLockoutSeconds(0);
+    setError(null);
   };
   
   return (
@@ -72,85 +185,140 @@ export const LoginPage: React.FC = () => {
           )}
           
           <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                I am a
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  className={`py-3 px-4 border rounded-md flex items-center justify-center transition-colors ${
-                    role === 'entrepreneur'
-                      ? 'border-primary-500 bg-primary-50 text-primary-700'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
-                  onClick={() => setRole('entrepreneur')}
-                >
-                  <Building2 size={18} className="mr-2" />
-                  Entrepreneur
-                </button>
+            {loginStep === 'credentials' ? (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    I am a
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      className={`py-3 px-4 border rounded-md flex items-center justify-center transition-colors ${
+                        role === 'entrepreneur'
+                          ? 'border-primary-500 bg-primary-50 text-primary-700'
+                          : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      }`}
+                      onClick={() => setRole('entrepreneur')}
+                    >
+                      <Building2 size={18} className="mr-2" />
+                      Entrepreneur
+                    </button>
+                    
+                    <button
+                      type="button"
+                      className={`py-3 px-4 border rounded-md flex items-center justify-center transition-colors ${
+                        role === 'investor'
+                          ? 'border-primary-500 bg-primary-50 text-primary-700'
+                          : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      }`}
+                      onClick={() => setRole('investor')}
+                    >
+                      <CircleDollarSign size={18} className="mr-2" />
+                      Investor
+                    </button>
+                  </div>
+                </div>
                 
-                <button
-                  type="button"
-                  className={`py-3 px-4 border rounded-md flex items-center justify-center transition-colors ${
-                    role === 'investor'
-                      ? 'border-primary-500 bg-primary-50 text-primary-700'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                  }`}
-                  onClick={() => setRole('investor')}
-                >
-                  <CircleDollarSign size={18} className="mr-2" />
-                  Investor
-                </button>
-              </div>
-            </div>
-            
-            <Input
-              label="Email address"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              fullWidth
-              startAdornment={<User size={18} />}
-            />
-            
-            <Input
-              label="Password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              fullWidth
-            />
-            
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                <Input
+                  label="Email address"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  fullWidth
+                  startAdornment={<User size={18} />}
+                  className="text-slate-600"
                 />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
-                  Remember me
-                </label>
-              </div>
+                
+                <Input
+                  label="Password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  fullWidth
+                  className="text-slate-600"
+                />
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center">
+                    <input
+                      id="remember-me"
+                      name="remember-me"
+                      type="checkbox"
+                      className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
+                      Remember me
+                    </label>
+                  </div>
 
-              <div className="text-sm">
-                <a href="#" className="font-medium text-primary-600 hover:text-primary-500">
-                  Forgot your password?
-                </a>
-              </div>
-            </div>
+                  <div className="text-sm">
+                    <a href="#" className="font-medium text-primary-600 hover:text-primary-500">
+                      Forgot your password?
+                    </a>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-md border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-800">
+                  Two-factor authentication enabled for this account. Enter the 6-digit OTP sent to your email. Demo code: <span className="font-semibold">123456</span>.
+                </div>
+
+                <Input
+                  label="One-time password"
+                  type="text"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                  fullWidth
+                    placeholder="Enter 6-digit code"
+                    className="text-slate-600"
+                />
+
+                <div className="space-y-2 text-xs text-gray-600">
+                  <p>
+                    Failed attempts before lockout: {otpFailedAttempts}/{OTP_MAX_FAILED_ATTEMPTS}
+                  </p>
+                  {otpLockoutSeconds > 0 ? (
+                    <p className="font-medium text-error-700">
+                      OTP locked. Retry in {otpLockoutSeconds}s.
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="font-medium text-primary-600 hover:text-primary-500 disabled:text-gray-400"
+                      onClick={handleResendOtp}
+                      disabled={otpResendSeconds > 0}
+                    >
+                      {otpResendSeconds > 0
+                        ? `Resend OTP in ${otpResendSeconds}s`
+                        : 'Resend OTP'}
+                    </button>
+                  )}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  fullWidth
+                  onClick={handleBackToCredentials}
+                >
+                  Back to credentials
+                </Button>
+              </>
+            )}
             
             <Button
               type="submit"
               fullWidth
               isLoading={isLoading}
               leftIcon={<LogIn size={18} />}
+              disabled={loginStep === 'otp' && otpLockoutSeconds > 0}
             >
-              Sign in
+              {loginStep === 'credentials' ? 'Continue to OTP' : 'Verify and sign in'}
             </Button>
           </form>
           

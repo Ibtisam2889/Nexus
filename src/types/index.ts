@@ -57,6 +57,49 @@ export interface CollaborationRequest {
   createdAt: string;
 }
 
+export type PaymentTransactionType = 'deposit' | 'withdrawal' | 'transfer' | 'funding';
+export type PaymentTransactionStatus = 'completed' | 'pending' | 'failed';
+
+export interface PaymentTransaction {
+  id: string;
+  type: PaymentTransactionType;
+  amount: number;
+  senderId: string;
+  receiverId: string;
+  senderName: string;
+  receiverName: string;
+  status: PaymentTransactionStatus;
+  note?: string;
+  createdAt: string;
+}
+
+export interface AvailabilitySlot {
+  id: string;
+  userId: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface MeetingRequest {
+  id: string;
+  requesterId: string;
+  recipientId: string;
+  proposedStart: string;
+  proposedEnd: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: string;
+  message?: string;
+}
+
+export interface Meeting {
+  id: string;
+  participants: string[];
+  startTime: string;
+  endTime: string;
+  status: 'confirmed';
+  createdAt: string;
+}
+
 export interface Document {
   id: string;
   name: string;
@@ -78,4 +121,13 @@ export interface AuthContextType {
   updateProfile: (userId: string, updates: Partial<User>) => Promise<void>;
   isAuthenticated: boolean;
   isLoading: boolean;
+}
+
+export interface PaymentsContextType {
+  balanceForUser: (userId: string) => number;
+  transactions: PaymentTransaction[];
+  transactionsForUser: (userId: string) => PaymentTransaction[];
+  deposit: (params: { userId: string; amount: number; source: string; note?: string }) => PaymentTransaction | null;
+  withdraw: (params: { userId: string; amount: number; destination: string; note?: string }) => PaymentTransaction | null;
+  transfer: (params: { senderId: string; receiverId: string; amount: number; note?: string; type?: 'transfer' | 'funding' }) => PaymentTransaction | null;
 }

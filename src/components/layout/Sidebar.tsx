@@ -2,8 +2,8 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { 
-  Home, Building2, CircleDollarSign, Users, MessageCircle, 
-  Bell, FileText, Settings, HelpCircle
+  Home, Building2, CircleDollarSign, CreditCard, Users, MessageCircle, 
+  Bell, FileText, Settings, HelpCircle, Calendar
 } from 'lucide-react';
 
 interface SidebarItemProps {
@@ -40,6 +40,8 @@ export const Sidebar: React.FC = () => {
     { to: '/dashboard/entrepreneur', icon: <Home size={20} />, text: 'Dashboard' },
     { to: '/profile/entrepreneur/' + user.id, icon: <Building2 size={20} />, text: 'My Startup' },
     { to: '/investors', icon: <CircleDollarSign size={20} />, text: 'Find Investors' },
+    { to: '/payments', icon: <CreditCard size={20} />, text: 'Payments' },
+    { to: '/calendar', icon: <Calendar size={20} />, text: 'Calendar' },
     { to: '/messages', icon: <MessageCircle size={20} />, text: 'Messages' },
     { to: '/notifications', icon: <Bell size={20} />, text: 'Notifications' },
     { to: '/documents', icon: <FileText size={20} />, text: 'Documents' },
@@ -49,6 +51,8 @@ export const Sidebar: React.FC = () => {
     { to: '/dashboard/investor', icon: <Home size={20} />, text: 'Dashboard' },
     { to: '/profile/investor/' + user.id, icon: <CircleDollarSign size={20} />, text: 'My Portfolio' },
     { to: '/entrepreneurs', icon: <Users size={20} />, text: 'Find Startups' },
+    { to: '/payments', icon: <CreditCard size={20} />, text: 'Payments' },
+    { to: '/calendar', icon: <Calendar size={20} />, text: 'Calendar' },
     { to: '/messages', icon: <MessageCircle size={20} />, text: 'Messages' },
     { to: '/notifications', icon: <Bell size={20} />, text: 'Notifications' },
     { to: '/deals', icon: <FileText size={20} />, text: 'Deals' },
@@ -73,6 +77,8 @@ export const Sidebar: React.FC = () => {
                 to={item.to}
                 icon={item.icon}
                 text={item.text}
+                // add data-tour marker for payments link to support walkthrough
+                {...(item.to === '/payments' ? { 'data-tour': 'payments-link' } as any : {})}
               />
             ))}
           </div>

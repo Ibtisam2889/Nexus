@@ -25,6 +25,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
   
   const inputBaseClass = `block rounded-md shadow-sm focus:ring-2 focus:ring-opacity-50 sm:text-sm ${errorClass}`;
   const adornmentClass = startAdornment ? 'pl-10' : '';
+  // Safely handle a passed `class` prop (common in templates) by merging it into `className`.
+  const safeProps = { ...(props as any) };
+  const legacyClass = safeProps.class;
+  if (legacyClass) delete safeProps.class;
+  const mergedInputClassName = `${inputBaseClass} ${adornmentClass} ${widthClass} ${className} ${legacyClass ?? ''}`.trim();
   
   return (
     <div className={`${widthClass} ${className}`}>
@@ -43,8 +48,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         
         <input
           ref={ref}
-          className={`${inputBaseClass} ${adornmentClass} ${widthClass}`}
-          {...props}
+          className={mergedInputClassName}
+          {...safeProps}
         />
         
         {endAdornment && (

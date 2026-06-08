@@ -6,6 +6,24 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { UserRole } from '../../types';
 
+const calculatePasswordStrength = (password: string): number => {
+  let score = 0;
+
+  if (password.length >= 8) score += 1;
+  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1;
+  if (/\d/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+
+  return score;
+};
+
+const getStrengthMeta = (score: number): { label: string; colorClass: string } => {
+  if (score <= 1) return { label: 'Weak', colorClass: 'bg-error-500' };
+  if (score === 2) return { label: 'Fair', colorClass: 'bg-warning-500' };
+  if (score === 3) return { label: 'Good', colorClass: 'bg-primary-500' };
+  return { label: 'Strong', colorClass: 'bg-success-500' };
+};
+
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -14,6 +32,9 @@ export const RegisterPage: React.FC = () => {
   const [role, setRole] = useState<UserRole>('entrepreneur');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const passwordStrength = calculatePasswordStrength(password);
+  const strengthMeta = getStrengthMeta(passwordStrength);
   
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -25,6 +46,11 @@ export const RegisterPage: React.FC = () => {
     // Validate passwords match
     if (password !== confirmPassword) {
       setError('Passwords do not match');
+      return;
+    }
+
+    if (passwordStrength < 3) {
+      setError('Use a stronger password with upper/lowercase letters, numbers, and symbols.');
       return;
     }
     
@@ -110,6 +136,7 @@ export const RegisterPage: React.FC = () => {
               required
               fullWidth
               startAdornment={<User size={18} />}
+              className="text-slate-600"
             />
             
             <Input
@@ -120,6 +147,7 @@ export const RegisterPage: React.FC = () => {
               required
               fullWidth
               startAdornment={<Mail size={18} />}
+              className="text-slate-600"
             />
             
             <Input
@@ -130,7 +158,26 @@ export const RegisterPage: React.FC = () => {
               required
               fullWidth
               startAdornment={<Lock size={18} />}
+              className="text-slate-600"
             />
+
+            <div>
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="text-gray-600">Password strength</span>
+                <span className="font-semibold text-gray-800">{password ? strengthMeta.label : 'Enter password'}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {[1, 2, 3, 4].map((level) => (
+                  <div
+                    key={level}
+                    className={`h-2 rounded ${passwordStrength >= level ? strengthMeta.colorClass : 'bg-gray-200'}`}
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-gray-500">
+                Use at least 8 characters, mixed case, a number, and a symbol.
+              </p>
+            </div>
             
             <Input
               label="Confirm password"
@@ -166,6 +213,7 @@ export const RegisterPage: React.FC = () => {
               type="submit"
               fullWidth
               isLoading={isLoading}
+              disabled={password.length > 0 && passwordStrength < 3}
             >
               Create account
             </Button>

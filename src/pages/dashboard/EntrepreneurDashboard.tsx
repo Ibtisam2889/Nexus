@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, Bell, Calendar, TrendingUp, AlertCircle, PlusCircle } from 'lucide-react';
+import { Users, Bell, Calendar, TrendingUp, AlertCircle, PlusCircle, Wallet } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 import { Button } from '../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
@@ -9,18 +10,23 @@ import { InvestorCard } from '../../components/investor/InvestorCard';
 import { useAuth } from '../../context/AuthContext';
 import { CollaborationRequest } from '../../types';
 import { getRequestsForEntrepreneur } from '../../data/collaborationRequests';
-import { investors } from '../../data/users';
+import { findUserById, investors } from '../../data/users';
+import { getConfirmedMeetingsForUser } from '../../data/meetings';
+import { formatCurrency, usePayments } from '../../context/PaymentsContext';
 
 export const EntrepreneurDashboard: React.FC = () => {
   const { user } = useAuth();
+  const { balanceForUser } = usePayments();
   const [collaborationRequests, setCollaborationRequests] = useState<CollaborationRequest[]>([]);
-  const [recommendedInvestors, setRecommendedInvestors] = useState(investors.slice(0, 3));
+  const recommendedInvestors = investors.slice(0, 3);
+  const [upcomingMeetings, setUpcomingMeetings] = useState(() => (user ? getConfirmedMeetingsForUser(user.id) : []));
   
   useEffect(() => {
     if (user) {
       // Load collaboration requests
       const requests = getRequestsForEntrepreneur(user.id);
       setCollaborationRequests(requests);
+      setUpcomingMeetings(getConfirmedMeetingsForUser(user.id));
     }
   }, [user]);
   
@@ -43,7 +49,7 @@ export const EntrepreneurDashboard: React.FC = () => {
           <h1 className="text-2xl font-bold text-gray-900">Welcome, {user.name}</h1>
           <p className="text-gray-600">Here's what's happening with your startup today</p>
         </div>
-        
+
         <Link to="/investors">
           <Button
             leftIcon={<PlusCircle size={18} />}
@@ -54,7 +60,7 @@ export const EntrepreneurDashboard: React.FC = () => {
       </div>
       
       {/* Summary cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="bg-primary-50 border border-primary-100">
           <CardBody>
             <div className="flex items-center">
@@ -64,6 +70,20 @@ export const EntrepreneurDashboard: React.FC = () => {
               <div>
                 <p className="text-sm font-medium text-primary-700">Pending Requests</p>
                 <h3 className="text-xl font-semibold text-primary-900">{pendingRequests.length}</h3>
+              </div>
+            </div>
+          </CardBody>
+        </Card>
+
+        <Card className="!bg-white !text-white !border !border-slate-300 shadow-lg">
+          <CardBody>
+            <div className="flex items-center">
+              <div className="p-3 bg-slate-200 rounded-full mr-4">
+                <Wallet size={20} className="text-slate-950" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-800">Wallet Balance</p>
+                <h3 className="text-xl font-semibold text-slate-950">{formatCurrency(balanceForUser(user.id))}</h3>
               </div>
             </div>
           </CardBody>
@@ -93,7 +113,7 @@ export const EntrepreneurDashboard: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-accent-700">Upcoming Meetings</p>
-                <h3 className="text-xl font-semibold text-accent-900">2</h3>
+                <h3 className="text-xl font-semibold text-accent-900">{upcomingMeetings.length}</h3>
               </div>
             </div>
           </CardBody>
@@ -107,7 +127,7 @@ export const EntrepreneurDashboard: React.FC = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-success-700">Profile Views</p>
-                <h3 className="text-xl font-semibold text-success-900">24</h3>
+                <h3 className="text-xl font-semibold text-success-700">24</h3>
               </div>
             </div>
           </CardBody>
@@ -147,8 +167,33 @@ export const EntrepreneurDashboard: React.FC = () => {
           </Card>
         </div>
         
-        {/* Recommended investors */}
+        {/* Recommended investors and meetings */}
         <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex justify-between items-center">
+              <h2 className="text-lg font-medium text-gray-900">Upcoming Meetings</h2>
+              <Link to="/calendar" className="text-sm font-medium text-primary-600 hover:text-primary-500">
+                View calendar
+              </Link>
+            </CardHeader>
+            <CardBody className="space-y-3">
+              {upcomingMeetings.length > 0 ? (
+                upcomingMeetings.slice(0, 3).map(meeting => (
+                  <div key={meeting.id} className="border border-gray-200 rounded-md p-3">
+                    <p className="text-sm font-medium text-gray-900">
+                      {findUserById(meeting.participants.find(participantId => participantId !== user.id) || '')?.name || 'Meeting'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {format(parseISO(meeting.startTime), 'MMM d, p')} - {format(parseISO(meeting.endTime), 'p')}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">No confirmed meetings yet.</p>
+              )}
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader className="flex justify-between items-center">
               <h2 className="text-lg font-medium text-gray-900">Recommended Investors</h2>
