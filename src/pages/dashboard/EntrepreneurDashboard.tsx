@@ -75,7 +75,7 @@ export const EntrepreneurDashboard: React.FC = () => {
           </CardBody>
         </Card>
 
-        <Card className="!bg-white !text-white !border !border-slate-300 shadow-lg">
+        <Card className="!bg-white !text-slate-950 !border !border-slate-200 shadow-lg">
           <CardBody>
             <div className="flex items-center">
               <div className="p-3 bg-slate-200 rounded-full mr-4">

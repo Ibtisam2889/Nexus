@@ -125,15 +125,15 @@ export const InvestorDashboard: React.FC = () => {
           </CardBody>
         </Card>
 
-        <Card className="!bg-slate-950 !text-white !border !border-slate-800 shadow-lg">
+        <Card className="!bg-white !text-slate-950 !border !border-slate-200 shadow-lg">
           <CardBody>
             <div className="flex items-center">
-              <div className="p-3 bg-white/10 rounded-full mr-4">
-                <Wallet size={20} className="text-white" />
+              <div className="p-3 bg-slate-200 rounded-full mr-4">
+                <Wallet size={20} className="text-slate-800" />
               </div>
               <div>
-                <p className="text-sm font-medium text-slate-300">Wallet Balance</p>
-                <h3 data-tour="dashboard-wallet-balance" className="text-xl font-semibold text-white">{formatCurrency(balanceForUser(user.id))}</h3>
+                <p className="text-sm font-medium text-slate-800">Wallet Balance</p>
+                <h3 data-tour="dashboard-wallet-balance" className="text-xl font-semibold text-slate-900">{formatCurrency(balanceForUser(user.id))}</h3>
               </div>
             </div>
           </CardBody>
