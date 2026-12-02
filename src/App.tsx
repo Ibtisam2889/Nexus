@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider } from './context/AuthContext';
 import { PaymentsProvider } from './context/PaymentsContext';
 
@@ -35,10 +36,12 @@ import { ChatPage } from './pages/chat/ChatPage';
 
 function App() {
   return (
-    <AuthProvider>
-      <PaymentsProvider>
-        <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <Routes>
+    <>
+      <Analytics />
+      <AuthProvider>
+        <PaymentsProvider>
+          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <Routes>
           {/* Authentication Routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -107,10 +110,11 @@ function App() {
           
           {/* Catch all other routes and redirect to login */}
           <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
-        </Router>
-      </PaymentsProvider>
-    </AuthProvider>
+            </Routes>
+          </Router>
+        </PaymentsProvider>
+      </AuthProvider>
+    </>
   );
 }
 
